@@ -5,10 +5,12 @@ import {
   Flame,
   LayoutGrid,
   Sprout,
+  Printer,
 } from "lucide-react";
 import type { WorkspaceTab } from "@/shared/types";
 const tabs = [
   { id: "form", label: "器形塑造", en: "FORM", icon: Circle },
+  { id: "print", label: "湿泥打印", en: "CLAY PRINT", icon: Printer },
   { id: "glaze", label: "釉料叠涂", en: "GLAZE", icon: Layers3 },
   { id: "kiln", label: "窑炉曲线", en: "KILN", icon: ChartNoAxesCombined },
   { id: "firing", label: "烧成模拟", en: "FIRE", icon: Flame },

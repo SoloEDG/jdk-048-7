@@ -1,4 +1,5 @@
 import type { Recipe, StudioDocument } from "./types";
+import { DEFAULT_PRINT_SETTINGS } from "@/features/print/model/settings";
 export function createRecipe(): Recipe {
   return {
     name: "雨后 · 青釉瓶",
@@ -25,8 +26,16 @@ export function createRecipe(): Recipe {
       { id: "hold", minutes: 25, target: 1240 },
       { id: "cool", minutes: 180, target: 25 },
     ],
+    printSettings: { ...DEFAULT_PRINT_SETTINGS },
+    print: null,
   };
 }
 export function createDocument(): StudioDocument {
-  return { version: 1, recipe: createRecipe(), comparisons: [], works: [] };
+  return {
+    version: 1,
+    recipe: createRecipe(),
+    comparisons: [],
+    works: [],
+    printRuns: [],
+  };
 }

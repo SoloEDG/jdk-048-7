@@ -22,6 +22,7 @@ export function WorkCard({
           distortion={work.distortion}
           cracking={work.cracking}
           flow={work.flow}
+          print={work.recipe.print ?? null}
         />
       </div>
       <div className="work-body">
@@ -34,6 +35,13 @@ export function WorkCard({
             {work.recipe.form.thickness} mm 器壁 · {work.recipe.layers.length}{" "}
             层釉 · 烧缩 {(work.shrinkage * 100).toFixed(1)}%
           </p>
+          {work.recipe.print && (
+            <p>
+              湿泥打印 {work.recipe.print.layerCount} 层 · 层纹随烧保留 ·
+              最薄 {work.recipe.print.metrics.minThicknessMm.toFixed(1)} mm ·
+              下垂 {work.recipe.print.metrics.sagMm.toFixed(1)} mm
+            </p>
+          )}
           {work.observations.map((note) => (
             <p key={note}>{note}</p>
           ))}

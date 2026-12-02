@@ -4,9 +4,13 @@ import type {
   WorkspaceTab,
   Recipe,
   FiringResult,
+  PrintRun,
+  PrintRunRecord,
+  PrintArtifact,
 } from "@/shared/types";
 import { loadDocument, saveDocument } from "@/shared/storage";
-import { copyRecipe } from "@/shared/document";
+import { copyRecipe, newId } from "@/shared/document";
+import { compactRun } from "@/features/print/lib/simulate";
 import {
   evaluateRecipe,
   pinComparison,
@@ -46,7 +50,14 @@ export function useStudio() {
     return () => window.clearInterval(timer);
   }, []);
   const changeRecipe = (recipe: Recipe) =>
-    setDocument((current) => ({ ...current, recipe }));
+    setDocument((current) => ({
+      ...current,
+      // 器形一旦改动，之前移交的打印坯体快照不再对应新轮廓，需重新打印移交
+      recipe:
+        recipe.form !== current.recipe.form
+          ? { ...recipe, print: null }
+          : recipe,
+    }));
   const start = () => {
     if (activeRun.current) return;
     const frozen = copyRecipe(document.recipe);
@@ -56,6 +67,32 @@ export function useStudio() {
     setRunningResult(nextResult);
     setProgress(0);
     setTab("firing");
+  };
+  const savePrintRun = (run: PrintRun): string => {
+    const id = newId();
+    const record: PrintRunRecord = {
+      id,
+      createdAt: new Date().toISOString(),
+      name: document.recipe.name || "未命名作品",
+      run: compactRun({ ...run, id }),
+    };
+    setDocument((current) => ({
+      ...current,
+      printRuns: [record, ...current.printRuns].slice(0, 6),
+    }));
+    return id;
+  };
+  const removePrintRun = (id: string) =>
+    setDocument((current) => ({
+      ...current,
+      printRuns: current.printRuns.filter((record) => record.id !== id),
+    }));
+  const handoffPrint = (artifact: PrintArtifact) => {
+    setDocument((current) => ({
+      ...current,
+      recipe: { ...current.recipe, print: artifact },
+    }));
+    setTab("glaze");
   };
   return {
     document,
@@ -81,5 +118,8 @@ export function useStudio() {
       setResult(null);
       setTab("form");
     },
+    savePrintRun,
+    removePrintRun,
+    handoffPrint,
   };
 }

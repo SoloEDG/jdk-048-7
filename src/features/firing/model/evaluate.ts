@@ -17,6 +17,16 @@ export function evaluateRecipe(recipe: Recipe): FiringResult {
     observations.push("釉层熔融后向下流动，肩部至腹部留下流釉痕。");
   if (risks.distortion > 0.08)
     observations.push("高温软化使腹部外鼓，器形有轻微变形。");
+  if (frozen.print) {
+    const p = frozen.print;
+    observations.push(
+      `湿泥打印坯体（${p.layerCount} 层真实泥条层纹）带实际轮廓入窑：最薄处 ${p.metrics.minThicknessMm.toFixed(
+        1,
+      )} mm、最大下垂 ${p.metrics.sagMm.toFixed(1)} mm、封合瘤 ${p.metrics.lumpMm.toFixed(
+        1,
+      )} mm；烧后层纹与接头痕迹保留，不回到理想轮廓。`,
+    );
+  }
   return {
     id: newId(),
     createdAt: new Date().toISOString(),

@@ -39,11 +39,6 @@ export function firingRisks(recipe: Recipe, thermal: ThermalSample[]) {
   const exposedFluidity = outerLayer
     ? glazeCatalog[outerLayer.material].fluidity
     : 0;
-  const cracking = clamp(
-    maxGradient / 500 + mismatch * 2.2 + interfaceStress * 0.7 - 0.18,
-    0,
-    1,
-  );
   const flow = clamp(
     (((corePeak - 1170) / 150) *
       (weighted("fluidity") * 0.65 + exposedFluidity * 0.35) *
@@ -59,11 +54,39 @@ export function firingRisks(recipe: Recipe, thermal: ThermalSample[]) {
   );
   const aspect =
     recipe.form.height / Math.max(...recipe.form.points.map((p) => p.radius));
+  const print = recipe.print;
+  // 湿泥打印的实际变形（下垂/堆瘤/薄处）会带入高温段，不会因进入烧成而消失
+  const printDistortion = print
+    ? clamp(
+        print.metrics.sagMm / 14 + print.metrics.lumpMm / 18,
+        0,
+        0.15,
+      )
+    : 0;
+  const printCracking = print
+    ? clamp(
+        ((print.beadWidth * 0.55 - print.metrics.minThicknessMm) /
+          Math.max(1, print.beadWidth)) *
+          0.8,
+        0,
+        0.15,
+      )
+    : 0;
   const distortion = clamp(
     ((((corePeak - 1220) / 300) * aspect) / 4) * (6 / recipe.form.thickness) +
-      interfaceStress * Math.min(1, maturity) * 0.06,
+      interfaceStress * Math.min(1, maturity) * 0.06 +
+      printDistortion,
     0,
     0.22,
+  );
+  const cracking = clamp(
+    maxGradient / 500 +
+      mismatch * 2.2 +
+      interfaceStress * 0.7 -
+      0.18 +
+      printCracking,
+    0,
+    1,
   );
   return { cracking, flow, shrinkage, maturity, distortion };
 }

@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus, Layers3 } from "lucide-react";
 import type { Recipe } from "@/shared/types";
 import { glazeOptions } from "../model/catalog";
 import { addLayer } from "../model/operations";
@@ -16,6 +16,19 @@ export function GlazePanel({
         <h2>叠出属于你的釉色</h2>
         <p>从下到上，每一层都留下痕迹。</p>
       </div>
+      {recipe.print && (
+        <div className="print-handoff-note">
+          <Layers3 size={15} />
+          <div>
+            <strong>已带入湿泥打印坯体 · {recipe.print.layerCount} 层真实层纹</strong>
+            <p>
+              最薄 {recipe.print.metrics.minThicknessMm.toFixed(1)} mm · 最大下垂{" "}
+              {recipe.print.metrics.sagMm.toFixed(1)} mm · 封合瘤{" "}
+              {recipe.print.metrics.lumpMm.toFixed(1)} mm；釉层施于实际泥条轮廓，烧后层纹保留。
+            </p>
+          </div>
+        </div>
+      )}
       <div className="glaze-palette">
         {glazeOptions.map(([key, material]) => (
           <button

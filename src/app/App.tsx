@@ -1,5 +1,6 @@
 import { ArrowUpRight, Flame, Check, MousePointer2 } from "lucide-react";
 import { FormPanel, VesselScene, formMetrics } from "@/features/form";
+import { PrintWorkspace } from "@/features/print";
 import { GlazePanel, layeredColor } from "@/features/glaze";
 import { KilnPanel, curveSummary } from "@/features/kiln";
 import { FiringPanel, ComparisonTray } from "@/features/firing";
@@ -8,6 +9,7 @@ import { Navigation } from "./Navigation";
 import { useStudio } from "./useStudio";
 const headings = {
   form: "器形塑造",
+  print: "湿泥打印",
   glaze: "釉料叠涂",
   kiln: "窑炉曲线",
   firing: "烧成模拟",
@@ -49,6 +51,32 @@ export default function App() {
             onReuse={studio.reuse}
             onRemove={studio.remove}
           />
+        ) : tab === "print" ? (
+          <div className="workspace print-wrap">
+            <header className="workspace-heading">
+              <div>
+                <h1>湿泥打印</h1>
+                <p>
+                  把当前器形变成一条可实际挤出的泥条路线：口径、滞后、速度、等待与干燥承载共同决定坯体成败。
+                </p>
+              </div>
+              <button
+                className="secondary"
+                onClick={() => studio.setTab("gallery")}
+              >
+                我的作品
+                <ArrowUpRight size={16} />
+              </button>
+            </header>
+            <PrintWorkspace
+              recipe={recipe}
+              onChangeRecipe={studio.changeRecipe}
+              records={document.printRuns}
+              onSaveRun={studio.savePrintRun}
+              onRemoveRun={studio.removePrintRun}
+              onHandoff={studio.handoffPrint}
+            />
+          </div>
         ) : (
           <div className="workspace">
             <header className="workspace-heading">
@@ -106,6 +134,7 @@ export default function App() {
                     distortion={fired ? fired.distortion : 0}
                     cracking={fired ? fired.cracking : 0}
                     flow={fired ? fired.flow : 0}
+                    print={fired ? fired.recipe.print ?? null : recipe.print ?? null}
                   />
                   <div className="stage-floor">
                     {fired ? "火的痕迹 · 本次烧成" : "指尖之外，形状正在发生。"}

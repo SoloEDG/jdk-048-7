@@ -15,7 +15,10 @@ export function loadDocument(): StudioDocument {
       !Array.isArray(value.comparisons)
     )
       return createDocument();
-    return value;
+    return {
+      ...value,
+      printRuns: Array.isArray(value.printRuns) ? value.printRuns : [],
+    };
   } catch {
     return createDocument();
   }

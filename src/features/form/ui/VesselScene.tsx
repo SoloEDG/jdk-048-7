@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import type { FormDraft } from "@/shared/types";
+import type { FormDraft, PrintArtifact } from "@/shared/types";
 import { latheProfile, radiusAt } from "../lib/geometry";
+import { printedLatheProfile } from "@/features/print/lib/printedProfile";
 interface Props {
   form: FormDraft;
   color: string;
@@ -11,6 +12,8 @@ interface Props {
   cracking?: number;
   flow?: number;
   compact?: boolean;
+  /** 湿泥打印移交的真实坯体；存在时轮廓与层纹来自实际泥条而非理想车削 */
+  print?: PrintArtifact | null;
 }
 export function VesselScene({
   form,
@@ -20,6 +23,7 @@ export function VesselScene({
   cracking = 0,
   flow = 0,
   compact = false,
+  print = null,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -56,10 +60,11 @@ export function VesselScene({
       clearcoatRoughness: 0.18,
       side: THREE.DoubleSide,
     });
+    const profilePoints = print
+      ? printedLatheProfile(print, form, shrinkage, distortion)
+      : latheProfile(form, shrinkage, distortion);
     const geometry = new THREE.LatheGeometry(
-      latheProfile(form, shrinkage, distortion).map(
-        ([x, y]) => new THREE.Vector2(x, y),
-      ),
+      profilePoints.map(([x, y]) => new THREE.Vector2(x, y)),
       112,
     );
     const vessel = new THREE.Mesh(geometry, material);
@@ -67,7 +72,81 @@ export function VesselScene({
     vessel.receiveShadow = true;
     scene.add(vessel);
     const lines: THREE.Line[] = [];
+    const printGeometries: THREE.BufferGeometry[] = [];
+    const printMaterials: THREE.Material[] = [];
     const scale = 1 - shrinkage;
+
+    // 真实打印层纹：每层泥条留下一道环向棱线，烧后依旧保留
+    if (print) {
+      const ridgeMaterial = new THREE.LineBasicMaterial({
+        color: "#5d4632",
+        transparent: true,
+        opacity: 0.32,
+      });
+      printMaterials.push(ridgeMaterial);
+      print.layers.forEach((layer) => {
+        const warp = 1 + distortion * Math.sin(layer.h * Math.PI);
+        const r =
+          (layer.rMid + layer.beadWidth / 2) * scale * warp + 0.22;
+        const y = layer.yActual * scale;
+        const vertices: THREE.Vector3[] = [];
+        for (let j = 0; j < 112; j++) {
+          const theta = (j / 112) * Math.PI * 2;
+          vertices.push(
+            new THREE.Vector3(Math.sin(theta) * r, y, Math.cos(theta) * r),
+          );
+        }
+        const ringGeo = new THREE.BufferGeometry().setFromPoints(vertices);
+        printGeometries.push(ringGeo);
+        const ring = new THREE.LineLoop(ringGeo, ridgeMaterial);
+        scene.add(ring);
+      });
+      // 起停接头接缝竖线（圈外接头已剥除，器壁上只留环缝方位痕）
+      const seamMaterial = new THREE.LineBasicMaterial({
+        color: "#4f3a29",
+        transparent: true,
+        opacity: 0.4,
+      });
+      printMaterials.push(seamMaterial);
+      const thetaJ = (print.jointAngleDeg * Math.PI) / 180;
+      const seamVertices: THREE.Vector3[] = [];
+      for (let j = 0; j <= 60; j++) {
+        const h = j / 60;
+        const y = h * form.height * scale;
+        const r =
+          radiusAt(form, h) * scale * (1 + distortion * Math.sin(h * Math.PI)) +
+          0.35;
+        seamVertices.push(
+          new THREE.Vector3(Math.sin(thetaJ) * r, y, Math.cos(thetaJ) * r),
+        );
+      }
+      const seamGeo = new THREE.BufferGeometry().setFromPoints(seamVertices);
+      printGeometries.push(seamGeo);
+      scene.add(new THREE.Line(seamGeo, seamMaterial));
+      // 封合瘤与最严重变形点以同釉料材质的鼓包保留在烧后形体上
+      const lumpLayers = [...print.layers]
+        .map((layer, index) => ({ layer, index }))
+        .filter((item) => item.layer.lump > 0.9)
+        .sort((a, b) => b.layer.lump - a.layer.lump)
+        .slice(0, 6);
+      const lumpGeo = new THREE.SphereGeometry(1, 18, 14);
+      printGeometries.push(lumpGeo);
+      lumpLayers.forEach(({ layer }) => {
+        const lump = layer.lump * scale;
+        const blob = new THREE.Mesh(lumpGeo, material);
+        const theta = thetaJ;
+        const r =
+          (layer.rMid + layer.beadWidth / 2) * scale + lump * 0.25;
+        blob.position.set(
+          Math.sin(theta) * r,
+          layer.yActual * scale,
+          Math.cos(theta) * r,
+        );
+        blob.scale.set(lump * 0.9, lump * 0.7, lump * 1.05);
+        blob.castShadow = true;
+        scene.add(blob);
+      });
+    }
     // Defect marks follow the fired surface; identical inputs yield identical marks.
     const crackMaterial = new THREE.LineBasicMaterial({
       color: "#473e33",
@@ -176,10 +255,12 @@ export function VesselScene({
       lines.forEach((line) => line.geometry.dispose());
       crackMaterial.dispose();
       dripMaterial.dispose();
+      printGeometries.forEach((g) => g.dispose());
+      printMaterials.forEach((m) => m.dispose());
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [form, color, shrinkage, distortion, cracking, flow]);
+  }, [form, color, shrinkage, distortion, cracking, flow, print]);
   return (
     <div
       ref={host}
